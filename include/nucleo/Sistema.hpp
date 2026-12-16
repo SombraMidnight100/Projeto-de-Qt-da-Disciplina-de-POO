@@ -1,27 +1,42 @@
-#ifndef NUCLEO_ITEM_HPP
-#define NUCLEO_ITEM_HPP
+#ifndef NUCLEO_SISTEMA_HPP
+#define NUCLEO_SISTEMA_HPP
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 namespace nucleo {
 
-class Item {
+struct Registro {
+    int id;
+    std::string descricao;
+    bool ativo;
+};
+
+class Sistema {
 private:
-    int id_;
-    std::string titulo_;
-    bool concluido_;
+    std::vector<Registro> registros_;
+    int proximoId_;
 
 public:
-    Item(int id, const std::string& titulo);
+    Sistema() noexcept;
 
-    int getId() const noexcept;
-    const std::string& getTitulo() const noexcept;
-    bool isConcluido() const noexcept;
+    // Adiciona um novo registro e retorna o ID gerado
+    int adicionar(const std::string& descricao);
 
-    void setTitulo(const std::string& novoTitulo);
-    void marcarConcluido(bool status) noexcept;
+    // Altera o status (ativo/inativo) de um registro pelo ID
+    void alternarStatus(int id);
+
+    // Remove um registro pelo ID
+    void remover(int id);
+
+    // Retorna os registros para exibição (somente leitura)
+    const std::vector<Registro>& listar() const noexcept;
+
+    // Exemplo de consulta de regra de negócio
+    std::size_t contarAtivos() const noexcept;
 };
 
 } // namespace nucleo
 
-#endif // NUCLEO_ITEM_HPP
+#endif // NUCLEO_SISTEMA_HPP
