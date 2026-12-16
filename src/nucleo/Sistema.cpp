@@ -1,51 +1,66 @@
 #include "nucleo/Sistema.hpp"
-#include <algorithm>
-#include <stdexcept>
 
 namespace nucleo {
 
+std::string descreverMotivo(MotivoRecusa motivo) {
+    switch (motivo) {
+        case MotivoRecusa::DescricaoVazia:
+            return "Recusado: a descricao nao pode ficar em branco.";
+        case MotivoRecusa::DescricaoMuitoCurta:
+            return "Recusado: digite pelo menos 3 caracteres.";
+        case MotivoRecusa::DescricaoDuplicada:
+            return "Recusado: ja existe um registro com essa descricao.";
+    }
+    return "Motivo de recusa desconhecido.";
+}
+
 Sistema::Sistema() noexcept : proximoId_(1) {}
 
-int Sistema::adicionar(const std::string& descricao) {
+ResultadoAdicao Sistema::adicionar(const std::string& descricao) {
     if (descricao.empty()) {
-        throw std::invalid_argument("A descricao nao pode ser vazia.");
+        return MotivoRecusa::DescricaoVazia;
+    }
+    if (descricao.size() < 3) {
+        return MotivoRecusa::DescricaoMuitoCurta;
     }
 
-    Registro novo{proximoId_, descricao, true};
-    registros_.push_back(std::move(novo));
-    return proximoId_++;
+    const Registro* existente = registros_.buscarSe(
+        [&descricao](const Registro& r) { return r.descricao == descricao; });
+    if (existente != nullptr) {
+        return MotivoRecusa::DescricaoDuplicada;
+    }
+
+    if (registros_.tamanho() >= LIMITE_MAXIMO) {
+        throw ErroCapacidadeMaxima(LIMITE_MAXIMO);
+    }
+
+    int idGerado = proximoId_++;
+    registros_.adicionar(Registro{idGerado, descricao, true});
+    return idGerado;
 }
 
 void Sistema::alternarStatus(int id) {
-    for (auto& reg : registros_) {
-        if (reg.id == id) {
-            reg.ativo = !reg.ativo;
-            return;
-        }
+    Registro* reg = registros_.buscarSe([id](const Registro& r) { return r.id == id; });
+    if (reg == nullptr) {
+        throw ErroIdInexistente(id);
     }
-    throw std::runtime_error("Registro nao encontrado com o ID informado.");
+    reg->ativo = !reg->ativo;
 }
 
 void Sistema::remover(int id) {
-    auto it = std::remove_if(registros_.begin(), registros_.end(),
-        [id](const Registro& reg) {
-            return reg.id == id;
-        });
-
-    if (it == registros_.end()) {
-        throw std::runtime_error("Impossivel remover: ID nao encontrado.");
+    bool removido = registros_.removerSe([id](const Registro& r) { return r.id == id; });
+    if (!removido) {
+        throw ErroIdInexistente(id);
     }
-
-    registros_.erase(it, registros_.end());
 }
 
 const std::vector<Registro>& Sistema::listar() const noexcept {
-    return registros_;
+    return registros_.todos();
 }
 
 std::size_t Sistema::contarAtivos() const noexcept {
     std::size_t total = 0;
-    for (const auto& reg : registros_) {
+    for (const auto& reg : registros_.todos()) {
         if (reg.ativo) {
             ++total;
         }

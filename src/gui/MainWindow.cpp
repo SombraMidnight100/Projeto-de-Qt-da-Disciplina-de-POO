@@ -1,3 +1,4 @@
+#include "nucleo/Sistema.hpp"
 #include "gui/MainWindow.hpp"
 #include <QHBoxLayout>
 #include <QMessageBox>
