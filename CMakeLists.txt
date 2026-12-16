@@ -57,7 +57,11 @@ if(CONSTRUIR_GUI)
     add_executable(app_gui
         src/gui/main_gui.cpp
         src/gui/MainWindow.cpp
-        src/gui/MainWindow.hpp
+        include/gui/MainWindow.hpp
+    )
+
+    target_include_directories(app_gui PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
     )
 
     # Linkar contra Qt6::Widgets importa os cabeçalhos do Qt como SYSTEM (-isystem),
