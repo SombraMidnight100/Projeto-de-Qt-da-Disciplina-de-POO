@@ -1,4 +1,4 @@
-#include "MainWindow.hpp"
+#include "gui/MainWindow.hpp"
 #include <QHBoxLayout>
 #include <QMessageBox>
 #include <QVBoxLayout>
