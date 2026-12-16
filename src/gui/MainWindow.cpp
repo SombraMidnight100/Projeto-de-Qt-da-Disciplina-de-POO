@@ -2,58 +2,92 @@
 #include <QHBoxLayout>
 #include <QMessageBox>
 #include <QVBoxLayout>
-#include <QWidget>
 #include <stdexcept>
 
-MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("Sistema - Interface Grafica (Qt6)");
-    resize(450, 320);
+MainWindow::MainWindow(QWidget* parent) : QWidget(parent) {
+    setWindowTitle("Sistema - Interface Grafica (Qt Widgets)");
+    resize(480, 340);
 
-    auto* central = new QWidget(this);
-    auto* layoutPrincipal = new QVBoxLayout(central);
-    auto* layoutSuperior = new QHBoxLayout();
+    // 1. Instanciação dos widgets em código (sem Qt Designer / .ui)
+    labelStatus_ = new QLabel("Total: 0 registros (0 ativos)", this);
 
     campoDescricao_ = new QLineEdit(this);
     campoDescricao_->setPlaceholderText("Digite a descricao do registro...");
 
     botaoAdicionar_ = new QPushButton("Adicionar", this);
-
-    layoutSuperior->addWidget(campoDescricao_);
-    layoutSuperior->addWidget(botaoAdicionar_);
+    botaoAlternar_ = new QPushButton("Alternar Status do Selecionado", this);
 
     listaRegistros_ = new QListWidget(this);
 
-    layoutPrincipal->addLayout(layoutSuperior);
+    // 2. Organização por layouts aninhados (Requisito B2 - nada de coordenadas fixas)
+    auto* layoutPrincipal = new QVBoxLayout(this);
+    auto* layoutEntrada = new QHBoxLayout();
+
+    layoutEntrada->addWidget(campoDescricao_);
+    layoutEntrada->addWidget(botaoAdicionar_);
+
+    layoutPrincipal->addWidget(labelStatus_);
+    layoutPrincipal->addLayout(layoutEntrada);
     layoutPrincipal->addWidget(listaRegistros_);
+    layoutPrincipal->addWidget(botaoAlternar_);
 
-    setCentralWidget(central);
+    setLayout(layoutPrincipal);
 
+    // 3. Ligações na sintaxe moderna com ponteiro-para-membro (Requisito B4)
     connect(botaoAdicionar_, &QPushButton::clicked, this, &MainWindow::aoClicarAdicionar);
-    connect(campoDescricao_, &QLineEdit::returnPressed, this, &MainWindow::aoClicarAdicionar);
+    connect(botaoAlternar_, &QPushButton::clicked, this, &MainWindow::aoClicarAlternar);
 }
 
 void MainWindow::aoClicarAdicionar() {
     try {
-        // FRONTEIRA: Converte QString (GUI) -> std::string (Núcleo)
+        // Fronteira A1: QString -> std::string
         std::string descricao = campoDescricao_->text().toStdString();
 
         sistema_.adicionar(descricao);
 
         campoDescricao_->clear();
-        atualizarLista();
+        atualizarTela();
     } catch (const std::exception& e) {
-        QMessageBox::warning(this, "Aviso", QString::fromStdString(e.what()));
+        // Requisito B5: QMessageBox no caminho de erro (ex: campo vazio)
+        QMessageBox::warning(this, "Entrada Invalida", QString::fromStdString(e.what()));
     }
 }
 
-void MainWindow::atualizarLista() {
+void MainWindow::aoClicarAlternar() {
+    int linhaAtual = listaRegistros_->currentRow();
+    if (linhaAtual < 0) {
+        // Requisito B5: QMessageBox quando o usuário tenta agir sem selecionar um item
+        QMessageBox::information(this, "Aviso", "Selecione um registro na lista primeiro.");
+        return;
+    }
+
+    try {
+        const auto& registros = sistema_.listar();
+        int idSelecionado = registros[static_cast<std::size_t>(linhaAtual)].id;
+
+        sistema_.alternarStatus(idSelecionado);
+        atualizarTela();
+    } catch (const std::exception& e) {
+        QMessageBox::critical(this, "Erro", QString::fromStdString(e.what()));
+    }
+}
+
+void MainWindow::atualizarTela() {
     listaRegistros_->clear();
-    for (const auto& reg : sistema_.listar()) {
-        // FRONTEIRA: Converte std::string (Núcleo) -> QString (GUI)
-        QString texto = QString("[%1] %2 (%3)")
+    const auto& registros = sistema_.listar();
+
+    for (const auto& reg : registros) {
+        // Fronteira A1: std::string -> QString
+        QString linha = QString("[%1] %2 — %3")
                             .arg(reg.id)
                             .arg(QString::fromStdString(reg.descricao))
                             .arg(reg.ativo ? "Ativo" : "Inativo");
-        listaRegistros_->addItem(texto);
+        listaRegistros_->addItem(linha);
     }
+
+    // Atualiza o QLabel com dados reais do núcleo
+    QString resumo = QString("Total: %1 registro(s) | Ativos: %2")
+                         .arg(registros.size())
+                         .arg(sistema_.contarAtivos());
+    labelStatus_->setText(resumo);
 }
